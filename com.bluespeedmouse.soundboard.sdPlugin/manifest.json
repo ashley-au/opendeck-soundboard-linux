@@ -1,0 +1,33 @@
+{
+  "Name": "Soundboard for Linux",
+  "Description": "Play and stop local audio with live remaining-time displays.",
+  "Author": "Blue Speed Mouse",
+  "Version": "0.1.0",
+  "Icon": "assets/soundboard",
+  "Category": "Soundboard",
+  "CategoryIcon": "assets/soundboard",
+  "OS": [{"Platform": "linux"}],
+  "CodePathLin": "launch.sh",
+  "Actions": [
+    {
+      "UUID": "com.bluespeedmouse.soundboard.clip",
+      "Name": "Play / Stop Clip",
+      "Tooltip": "Toggle a local audio file; show remaining seconds while playing.",
+      "Icon": "assets/clip",
+      "States": [{"Image": "assets/clip", "ShowTitle": false}],
+      "Controllers": ["Keypad"],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "pi/clip.html"
+    },
+    {
+      "UUID": "com.bluespeedmouse.soundboard.stopall",
+      "Name": "Stop All Clips",
+      "Tooltip": "Stop all clips played by this plugin across profiles.",
+      "Icon": "assets/stopall",
+      "States": [{"Image": "assets/stopall", "ShowTitle": false}],
+      "Controllers": ["Keypad"],
+      "SupportedInMultiActions": false
+    }
+  ]
+}
