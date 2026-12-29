@@ -1,8 +1,8 @@
-# Soundboard for Linux · v0.1.1 (experimental)
+# Soundboard for Linux · v0.1.1 (public beta)
 
 A reusable OpenDeck action plugin for Linux. Play local audio files on the default desktop audio output and show the real remaining time on LCD keys, updated about once per second. Designed with the Ulanzi D200X dark navy theme in mind, but uses standard OpenDeck action events and is not tied to Ulanzi hardware.
 
-**Status:** v0.1.0 was tested successfully by the project owner on Fedora/OpenDeck with a physical Ulanzi D200X, with feedback about countdown lag. v0.1.1 adds a native file chooser and faster countdown sampling; the new behavior and optional refresh adjustment have passed offline tests but still need hardware/desktop validation. No media, account credentials or private backup is included in this plugin.
+**Status:** the project owner successfully tested v0.1.0 and v0.1.1 on Fedora/OpenDeck with a physical Ulanzi D200X. The v0.1.1 test included several local audio files and per-clip volume adjustments. Sixteen automated tests pass. Other hardware and distributions remain unverified; the optional refresh helper remains experimental. No media, account credentials or private backup is included in this plugin.
 
 ![Idle, live countdown, final five seconds, stop all (generated key artwork)](assets/preview.png)
 
@@ -13,7 +13,7 @@ A reusable OpenDeck action plugin for Linux. Play local audio files on the defau
 4. Select the action and click **Browse…** to choose an audio file or enter an absolute local audio path (including paths starting with `~/`), an optional button label and clip volume. Click **Save settings**. Keep OpenDeck's own image override unset so it can show the dynamic countdown.
 5. Add **Stop All Clips** to another keypad button, if desired.
 
-The v1.2 D200X private configuration archive already includes this plugin and a populated Soundboard profile. Do not install the private full configuration to share the plugin; it can contain personal application paths and OBS settings. Share the standalone plugin ZIP instead. Test a clip before a live stream.
+The standalone ZIP includes the plugin only, not a device profile. Create your own layout and assign local audio files. Test a clip before a live stream.
 
 ## Operation
 - Press to begin playback from the start; press again to stop. This is not pause/resume.
@@ -26,7 +26,7 @@ The v1.2 D200X private configuration archive already includes this plugin and a 
 
 ## Updating from v0.1.0
 
-Close OpenDeck completely, back up its existing configuration, then extract the v0.1.1 ZIP into the same OpenDeck configuration's `plugins/` folder, replacing the files in the existing `com.bluespeedmouse.soundboard.sdPlugin` directory. Do not uninstall the action or import a different profile. Existing action UUIDs, assigned clips, volume settings, profiles and icons remain unchanged. Ensure `launch.sh` is executable and restart OpenDeck. The Browse button opens the native Linux file picker and fills the path; **Save settings** commits the selection. Cancel leaves the path unchanged.
+Export a configuration backup before updating. Close OpenDeck completely (including the system tray), then extract the v0.1.1 ZIP into the same OpenDeck configuration's `plugins/` folder, replacing files in the existing `com.bluespeedmouse.soundboard.sdPlugin` directory. Do not uninstall the plugin, move its directory away while OpenDeck is active, or import another profile. OpenDeck can remove saved actions if their plugin is absent. Action UUIDs are unchanged; a backup protects your assigned files and other settings if OpenDeck removes them. Ensure `launch.sh` is executable and restart OpenDeck. The Browse button opens the native Linux file picker and fills the path; **Save settings** commits the selection. Cancel leaves the path unchanged.
 
 ## Optional D200X display refresh adjustment
 
@@ -61,7 +61,7 @@ Run the silent tests from the plugin directory:
 python3 -m unittest discover -s tests -v
 ```
 
-They check simultaneous playback, independent remaining times, consecutive whole-second updates without duplicate frames, page switches, stop/restart behavior, errors, settings changes, rendering, the WebSocket handshake, file chooser arguments and responses, and the optional adjustment’s check/apply/restore safety. The simulated player uses no audio data. To release publicly, review the code, test on hardware, choose an appropriate license and publish only this standalone source package.
+They check simultaneous playback, independent remaining times, consecutive whole-second updates without duplicate frames, page switches, stop/restart behavior, errors, settings changes, rendering, the WebSocket handshake, file chooser arguments and responses, and the optional adjustment’s check/apply/restore safety. The simulated player uses no audio data. The plugin is distributed under the MIT licence (see LICENSE). The included refresh helper modifies a separately installed driver only when explicitly requested; the third-party driver itself is not included. This project is not affiliated with OpenDeck or Ulanzi.
 
 Protocol references:
 - https://github.com/nekename/opendeck/tree/v2.14.3/src-tauri/src/events

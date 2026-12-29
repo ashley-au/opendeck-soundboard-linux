@@ -2,7 +2,7 @@
 
 A reusable OpenDeck keypad plugin for local audio clips, developed with the Ulanzi D200X in mind.
 
-**v0.1.1 — experimental update.** v0.1.0 was tested successfully on a physical Ulanzi D200X running native OpenDeck on Fedora. v0.1.1 adds a native file chooser and improves countdown timing. Sixteen offline tests pass; the new features and optional D200X refresh adjustment still need live desktop and hardware testing.
+**v0.1.1 — first public beta.** The project owner has successfully tested native OpenDeck on Fedora with a physical Ulanzi D200X, including multiple local audio files and individual clip volumes. Sixteen automated tests pass. Feedback from other Linux distributions and controller models is welcome; display cadence depends on hardware.
 
 ![Generated idle, countdown and stop-all artwork](com.bluespeedmouse.soundboard.sdPlugin/assets/preview.png)
 
@@ -17,13 +17,13 @@ A reusable OpenDeck keypad plugin for local audio clips, developed with the Ulan
 
 ## Install or update
 
-Download [OpenDeck-Soundboard-Linux-v0.1.1.zip](OpenDeck-Soundboard-Linux-v0.1.1.zip). On native Fedora, install the dependencies first:
+Download the installable ZIP from [Releases](https://github.com/ashley-au/opendeck-soundboard-linux/releases). On native Fedora, install the dependencies first:
 
 ```sh
 sudo dnf install mpv python3-pillow python3-websockets dejavu-sans-fonts zenity
 ```
 
-For a new installation, install the ZIP using OpenDeck's plugin manager. For an existing v0.1.0 installation, close OpenDeck and replace the files in the existing Soundboard plugin directory with the updated archive; do not uninstall or import a different profile. Add **Soundboard → Play / Stop Clip** to a keypad button, select **Browse…**, and save settings. Read the [complete plugin instructions](com.bluespeedmouse.soundboard.sdPlugin/README.md) for installation, update, requirements and limitations.
+For a new installation, install the ZIP using OpenDeck's plugin manager. For upgrades, export a configuration backup and completely quit OpenDeck (including the system tray). Extract the ZIP into the existing configuration’s plugins folder, merging files into the existing Soundboard plugin directory. Never uninstall the plugin or launch OpenDeck while its folder is missing; OpenDeck can remove missing action assignments. Do not import a different profile. Add **Soundboard → Play / Stop Clip** to a keypad button, select **Browse…**, and save settings. Read the [complete plugin instructions](com.bluespeedmouse.soundboard.sdPlugin/README.md) for installation, update, requirements and limitations.
 
 ### D200X countdown refresh
 
@@ -43,4 +43,4 @@ OpenDeck native Linux is the intended platform. Flatpak, macOS and Windows are n
 
 ## Status and licensing
 
-This is a private experimental repository for review and hardware testing. A public release and open-source licence have not yet been selected. Please do not redistribute until those decisions are made.
+This community project is released under the [MIT licence](LICENSE). It is independent of the OpenDeck and Ulanzi projects. The first public release is a beta; please report problems with your distribution, OpenDeck version, controller model, and relevant logs, redacting personal paths and secrets. The optional D200X refresh helper is not required for other devices. No private profiles, settings, audio clips or third-party device driver files are distributed.
