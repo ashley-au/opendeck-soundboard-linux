@@ -2,7 +2,7 @@
   "Name": "Soundboard for Linux",
   "Description": "Play and stop local audio with live remaining-time displays.",
   "Author": "Blue Speed Mouse",
-  "Version": "0.1.0",
+  "Version": "0.1.1",
   "Icon": "assets/soundboard",
   "Category": "Soundboard",
   "CategoryIcon": "assets/soundboard",
