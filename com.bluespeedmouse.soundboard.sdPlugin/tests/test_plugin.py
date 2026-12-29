@@ -1,8 +1,8 @@
-import asyncio,base64,io,pathlib,tempfile,unittest,sys
+import asyncio,base64,io,pathlib,tempfile,unittest,sys,time
 from unittest.mock import patch
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from PIL import Image
-from plugin import Board,CLIP,STOP,seconds_left,local_file,settings
+from plugin import Board,CLIP,STOP,seconds_left,local_file,settings,picker_arguments,choose_audio
 from artwork import render
 FAKE=str(pathlib.Path(__file__).with_name("fake_mpv.py"))
 
@@ -80,6 +80,84 @@ class BoardTests(unittest.IsolatedAsyncioTestCase):
         image=self.sent[-1]["payload"]["image"]
         self.assertTrue(image.startswith("data:image/png;base64,"))
         self.assertEqual(Image.open(io.BytesIO(base64.b64decode(image.split(",")[1]))).size,(160,160))
+    async def test_browse_result_does_not_save_settings(self):
+        await self.event("a",self.a,kind="willAppear")
+        async def picker(initial):
+            self.assertEqual(initial,str(self.a))
+            return str(self.b)
+        self.board.picker=picker
+        msg={"event":"sendToPlugin","action":CLIP,"context":"a",
+             "payload":{"type":"browseAudio","requestId":"r1","path":str(self.a)}}
+        await self.board.handle(msg)
+        await self.until(lambda: self.board.picker_task is None)
+        self.assertEqual(self.sent[-1],{"event":"sendToPropertyInspector","context":"a",
+            "payload":{"type":"browseResult","requestId":"r1","path":str(self.b)}})
+        self.assertEqual(self.board.visible["a"][1]["path"],str(self.a))
+        async def cancel(_): return None
+        self.board.picker=cancel
+        await self.board.handle(msg)
+        await self.until(lambda: self.board.picker_task is None)
+        self.assertTrue(self.sent[-1]["payload"]["cancelled"])
+
+    async def test_browse_error_and_disappear(self):
+        async def missing(_): raise RuntimeError("Install zenity")
+        self.board.picker=missing
+        msg={"event":"sendToPlugin","action":CLIP,"context":"a",
+             "payload":{"type":"browseAudio","requestId":"r2"}}
+        await self.board.handle(msg)
+        await self.until(lambda: self.board.picker_task is None)
+        self.assertEqual(self.sent[-1]["payload"]["error"],"Install zenity")
+        started=asyncio.Event()
+        async def waiting(_):
+            started.set()
+            await asyncio.sleep(60)
+        self.board.picker=waiting
+        await self.board.handle(msg)
+        await started.wait()
+        task=self.board.picker_task
+        await self.board.handle({"event":"propertyInspectorDidDisappear","context":"a"})
+        await asyncio.gather(task,return_exceptions=True)
+        self.assertIsNone(self.board.picker_task)
+
+    def test_picker_args(self):
+        with patch("plugin.shutil.which",side_effect=lambda name: "/usr/bin/zenity" if name=="zenity" else None):
+            args=picker_arguments(str(self.a))
+        self.assertIn("--filename="+str(self.a),args)
+        self.assertTrue(any("*.mp3" in a and "*.FLAC" in a for a in args))
+        with patch("plugin.shutil.which",side_effect=lambda name: "/usr/bin/kdialog" if name=="kdialog" else None):
+            args=picker_arguments(str(self.a))
+        self.assertIn("--getopenfilename",args)
+        with patch("plugin.shutil.which",return_value=None):
+            with self.assertRaisesRegex(RuntimeError,"Install zenity"):
+                picker_arguments("")
+
+    async def test_native_picker_command_and_result(self):
+        # Stand-in chooser, returning a path containing a space; no GUI or audio required.
+        script=self.root/"chooser"
+        script.write_text("#!/usr/bin/env python3\nimport sys\nprint(sys.argv[1])\n")
+        script.chmod(0o755)
+        with patch("plugin.picker_arguments",return_value=[str(script),str(self.a)]), patch.dict("os.environ",{"DISPLAY":":test"}):
+            self.assertEqual(await choose_audio(""),str(self.a))
+        script.write_text("#!/usr/bin/env python3\nraise SystemExit(1)\n")
+        with patch("plugin.picker_arguments",return_value=[str(script)]), patch.dict("os.environ",{"DISPLAY":":test"}):
+            self.assertIsNone(await choose_audio(""))
+
+    async def test_countdown_has_consecutive_seconds_without_duplicate_frames(self):
+        samples=[]
+        async def send(msg):
+            if msg.get("event")=="setImage" and "a" in self.board.players:
+                display=self.board.players["a"].display
+                if display[0]=="playing" and display[1] is not None:
+                    samples.append((time.monotonic(),display[1]))
+        self.board.send=send
+        await self.event("a",self.a)
+        await self.until(lambda: len(samples)>=4,timeout=5)
+        values=[n for _,n in samples]
+        self.assertEqual(values,[12,11,10,9])
+        for (t1,_),(t2,_) in zip(samples,samples[1:]):
+            self.assertLess(t2-t1,1.4)
+            self.assertGreater(t2-t1,.6)
+
     def test_remaining(self):
         self.assertEqual(seconds_left(10,2.2),(8,.78))
         self.assertEqual(seconds_left(None,0),(None,None))
