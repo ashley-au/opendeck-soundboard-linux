@@ -10,6 +10,9 @@ body { margin: 0; padding: 12px; font: 13px system-ui,sans-serif; }
 label { display: block; font-weight: 600; margin: 0 0 5px; }
 input, button { box-sizing: border-box; font: inherit; color: inherit; }
 input[type=text],input[type=number] { width:100%; padding:7px; margin:0 0 12px; border:1px solid #8887; border-radius:4px; }
+#file-row { display: flex; align-items: stretch; gap: 6px; margin: 0 0 8px; }
+#file-row input { flex: 1; min-width: 0; width: auto; margin: 0; }
+#browse { flex: 0 0 auto; margin: 0; padding: 7px 10px; white-space: nowrap; }
 input[type=range] { width:100%; accent-color:#db8c43; margin:0; }
 button { margin-top:12px; padding:7px 14px; border:1px solid #8888; border-radius:4px; cursor:pointer; }
 button:disabled { cursor:default; opacity:.5; }
@@ -19,8 +22,11 @@ p { line-height:1.45; margin:5px 0 12px; opacity:.8; }
 </head>
 <body>
 <label for="path">Local audio file</label>
-<input id="path" type="text" placeholder="~/Music/Soundboard/sound-01.wav" spellcheck="false">
-<p>Paste a full file path, or a path beginning with ~/. WAV, MP3, FLAC, Ogg, Opus, M4A and other common audio formats.</p>
+<div id="file-row">
+  <input id="path" type="text" placeholder="~/Music/Soundboard/sound-01.wav" spellcheck="false">
+  <button id="browse" type="button" disabled>Browse…</button>
+</div>
+<p>Browse for a file or paste a full path (including ~/). WAV, MP3, FLAC, Ogg, Opus, M4A and other common audio formats.</p>
 <label for="label">Button label (optional)</label>
 <input id="label" type="text" placeholder="Use filename" maxlength="80">
 <label for="volume">Clip volume: <output id="level">100%</output></label>
