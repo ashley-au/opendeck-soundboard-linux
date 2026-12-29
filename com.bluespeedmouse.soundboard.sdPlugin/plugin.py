@@ -19,6 +19,8 @@ CLIP = "com.bluespeedmouse.soundboard.clip"
 STOP = "com.bluespeedmouse.soundboard.stopall"
 TYPES = {".wav", ".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".aiff", ".aif", ".wma", ".mka", ".alac"}
 LOG = logging.getLogger("soundboard")
+POLL_INTERVAL = 0.20  # Sample actual mpv position frequently; render once per second.
+
 
 def settings(raw):
     raw = raw if isinstance(raw, dict) else {}
@@ -43,6 +45,60 @@ def local_file(path):
     if not p.is_file():
         raise ValueError("FILE MISSING")
     return p.resolve(strict=True)
+
+def picker_arguments(initial):
+    """Select a native Linux chooser and start near the current audio path."""
+    try:
+        current = Path(initial).expanduser() if isinstance(initial, str) and initial else None
+    except (OSError, RuntimeError, ValueError):
+        current = None
+    home = Path.home()
+    folder = next((p for p in (home/"Music"/"Soundboard", home/"Music", home) if p.is_dir()), home)
+    start = str(folder) + os.sep
+    if current is not None and current.is_absolute():
+        if current.is_file():
+            start = str(current)
+        elif current.is_dir():
+            start = str(current) + os.sep
+        elif current.parent.is_dir():
+            start = str(current.parent) + os.sep
+    patterns = " ".join("*"+ext for ext in sorted(TYPES | {x.upper() for x in TYPES}))
+    if zenity := shutil.which("zenity"):
+        return [zenity, "--file-selection", "--title=Select local audio file",
+                "--filename="+start, "--file-filter=Audio files | "+patterns,
+                "--file-filter=All files | *"]
+    if kdialog := shutil.which("kdialog"):
+        return [kdialog, "--title", "Select local audio file", "--getopenfilename",
+                start, "Audio files ("+patterns+");;All files (*)"]
+    raise RuntimeError("Install zenity (sudo dnf install zenity) or kdialog, or type a path manually.")
+
+async def choose_audio(initial):
+    """Return a selected local path, or None on cancel. Never change settings here."""
+    args = picker_arguments(initial)
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise RuntimeError("No graphical desktop session is available. Enter the path manually.")
+    proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        stdout,_ = await proc.communicate()
+    except asyncio.CancelledError:
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError): proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(),timeout=1)
+            except asyncio.TimeoutError:
+                with contextlib.suppress(ProcessLookupError): proc.kill()
+                await proc.wait()
+        raise
+    if proc.returncode == 1:
+        return None
+    if proc.returncode != 0:
+        raise RuntimeError("Could not open the native file chooser. Enter the path manually.")
+    path = os.fsdecode(stdout).rstrip("\r\n")
+    if not path:
+        return None
+    local_file(path)    # reject unsupported extensions, URLs, missing paths, and directories
+    return path
 
 def seconds_left(duration, position):
     if (isinstance(duration,(int,float)) and isinstance(position,(int,float))
@@ -85,9 +141,12 @@ class IPC:
         return await asyncio.wait_for(response(), timeout=0.75)
 
 class Board:
-    def __init__(self, send, mpv=None):
+    def __init__(self, send, mpv=None, picker=choose_audio):
         self.send = send
         self.mpv = mpv
+        self.picker = picker
+        self.picker_task = None
+        self.picker_context = None
         self.visible = {}
         self.players = {}
         self.errors = {}
@@ -121,10 +180,35 @@ class Board:
         self.errors[context]=message
         await self.draw(context)
 
+    async def browse_result(self, context, request_id, **result):
+        await self.send({"event":"sendToPropertyInspector","context":context,
+                         "payload":{"type":"browseResult","requestId":request_id,**result}})
+
+    async def browse(self, context, request_id, initial):
+        try:
+            path = await self.picker(initial)
+            if path is None:
+                await self.browse_result(context,request_id,cancelled=True)
+            else:
+                await self.browse_result(context,request_id,path=path)
+        except asyncio.CancelledError:
+            raise
+        except (ValueError,OSError,RuntimeError) as exc:
+            await self.browse_result(context,request_id,error=str(exc))
+        finally:
+            if self.picker_task is asyncio.current_task():
+                self.picker_task = None
+                self.picker_context = None
+
     async def handle(self, event):
         kind, context, action = event.get("event"),event.get("context"),event.get("action")
         if not isinstance(context,str):
             return
+        if kind in ("propertyInspectorDidDisappear","willDisappear"):
+            if self.picker_context == context and self.picker_task:
+                self.picker_task.cancel()
+            if kind == "propertyInspectorDidDisappear":
+                return
         if kind=="willDisappear":
             self.visible.pop(context,None)
             self.last.pop(context,None)
@@ -133,6 +217,16 @@ class Board:
         if action not in (CLIP,STOP):
             return
         payload=event.get("payload") or {}
+        if kind == "sendToPlugin" and action == CLIP and payload.get("type") == "browseAudio":
+            request_id = payload.get("requestId")
+            if not isinstance(request_id,str) or len(request_id)>100:
+                return
+            if self.picker_task is not None and not self.picker_task.done():
+                await self.browse_result(context,request_id,error="A file chooser is already open.")
+                return
+            self.picker_context = context
+            self.picker_task = asyncio.create_task(self.browse(context,request_id,payload.get("path","")))
+            return
         config=settings(payload.get("settings",{}))
         if kind in ("willAppear","didReceiveSettings","keyUp"):
             old=self.players.get(context)
@@ -191,21 +285,32 @@ class Board:
             parent=None
             clip.writer=writer
             ipc=IPC(reader,writer)
+            loop = asyncio.get_running_loop()
+            last_valid_at = None
             while not clip.stop.is_set() and proc.returncode is None:
+                started = loop.time()
                 try:
                     duration=await ipc.get("duration")
                     position=await ipc.get("time-pos")
                     remaining,fraction=seconds_left(duration,position)
-                    clip.display=("playing",remaining,fraction,"")
-                    await self.draw(context)
+                    if remaining is not None:
+                        last_valid_at = loop.time()
+                    # Poll actual playback position at 5 Hz, but change the LCD only
+                    # when the integer seconds change. The bar changes with the number.
+                    # This avoids fractional-progress frames flooding device drivers.
+                    if clip.display[:2] != ("playing",remaining):
+                        clip.display=("playing",remaining,fraction,"")
+                        await self.draw(context)
                 except asyncio.TimeoutError:
-                    # Loading/slow media: don't invent a countdown.
-                    clip.display=("playing",None,None,"")
-                    await self.draw(context)
+                    # Preserve a recent valid sample during transient IPC delay, then
+                    # show PLAYING instead of inventing a timer.
+                    if last_valid_at is None or loop.time()-last_valid_at > 2:
+                        clip.display=("playing",None,None,"")
+                        await self.draw(context)
                 except (EOFError,ConnectionError):
                     break
                 try:
-                    await asyncio.wait_for(clip.stop.wait(),timeout=1.0)
+                    await asyncio.wait_for(clip.stop.wait(),timeout=max(.01,POLL_INTERVAL-(loop.time()-started)))
                 except asyncio.TimeoutError:
                     pass
             if not clip.stop.is_set():
@@ -254,6 +359,9 @@ class Board:
     async def close(self):
         self.visible.clear()
         self.last.clear()
+        if self.picker_task is not None:
+            self.picker_task.cancel()
+            await asyncio.gather(self.picker_task,return_exceptions=True)
         await self.stop_all()
         tasks=[clip.task for clip in self.players.values() if clip.task]
         if tasks:
