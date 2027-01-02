@@ -2,7 +2,11 @@
 
 A reusable OpenDeck keypad plugin for local audio clips, developed with the Ulanzi D200X in mind.
 
-**v0.1.1 — first public beta.** The project owner has successfully tested native OpenDeck on Fedora with a physical Ulanzi D200X, including multiple local audio files and individual clip volumes. Sixteen automated tests pass. Feedback from other Linux distributions and controller models is welcome; display cadence depends on hardware.
+**v0.1.1: First public beta**
+
+I've successfully tested this release using native OpenDeck on Fedora with my Ulanzi D200X, including multiple local audio files and individual volume settings for each clip. All 16 automated tests are passing.
+
+I'd love to hear from anyone using the plugin on other Linux distributions or controller models. Feedback, suggestions and bug reports are always welcome. Please bear in mind that display update frequency may vary depending on your hardware.
 
 ![Generated idle, countdown and stop-all artwork](com.bluespeedmouse.soundboard.sdPlugin/assets/preview.png)
 
