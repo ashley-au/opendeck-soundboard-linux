@@ -1,6 +1,6 @@
 # OpenDeck Soundboard for Linux
 
-A reusable OpenDeck keypad plugin for local audio clips, developed with the Ulanzi D200X in mind.
+A reusable [OpenDeck](https://github.com/nekename/opendeck) keypad plugin for local audio clips, developed with the Ulanzi D200X in mind.
 
 **v0.1.1: First public beta**
 
@@ -47,4 +47,4 @@ OpenDeck native Linux is the intended platform. Flatpak, macOS and Windows are n
 
 ## Status and licensing
 
-This community project is released under the [MIT licence](LICENSE). It is independent of the OpenDeck and Ulanzi projects. The first public release is a beta; please report problems with your distribution, OpenDeck version, controller model, and relevant logs, redacting personal paths and secrets. The optional D200X refresh helper is not required for other devices. No private profiles, settings, audio clips or third-party device driver files are distributed.
+This community project is released under the [MIT licence](LICENSE). It is independent of the [OpenDeck](https://github.com/nekename/opendeck) and Ulanzi projects. The first public release is a beta; please report problems with your distribution, OpenDeck version, controller model, and relevant logs, redacting personal paths and secrets. The optional D200X refresh helper is not required for other devices. No private profiles, settings, audio clips or third-party device driver files are distributed.
